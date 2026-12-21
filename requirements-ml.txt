@@ -1,0 +1,5 @@
+# mlflow==2.16.0: PyCaret 3.3.2 несовместим с более новыми MLflow (баг pycaret#4100)
+pycaret==3.3.2
+mlflow==2.16.0
+SQLAlchemy>=2.0.20,<2.1
+requests

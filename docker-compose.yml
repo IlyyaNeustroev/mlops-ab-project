@@ -1,0 +1,65 @@
+x-ml-image: &ml-image
+  image: mlops-ab:latest
+  env_file: .env
+
+services:
+  # 1) MLflow: трекинг экспериментов + Model Registry (UI: http://localhost:5001)
+  mlflow:
+    <<: *ml-image
+    command:
+      - bash
+      - -c
+      - >
+        exec /opt/airflow/venv_ml/bin/mlflow server --host 0.0.0.0 --port 5000 --workers 1
+        --backend-store-uri sqlite:////mlflow/mlflow.db
+        --artifacts-destination /mlflow/artifacts --serve-artifacts
+    ports:
+      - "5001:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    restart: unless-stopped
+
+  # 2) Airflow (UI: http://localhost:8080, admin / admin)
+  airflow:
+    <<: *ml-image
+    build: .
+    depends_on:
+      - mlflow
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/db/airflow.db
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate
+        airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com || true
+        airflow scheduler &
+        exec airflow webserver
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./:/opt/airflow/project
+      - airflow_db:/opt/airflow/db
+      - airflow_logs:/opt/airflow/logs
+    restart: unless-stopped
+
+  # 3) Flask A/B-роутер (API: http://localhost:5050)
+  router:
+    <<: *ml-image
+    depends_on:
+      - mlflow
+    working_dir: /opt/airflow/project
+    command: ["bash", "-c", "exec /opt/airflow/venv_ml/bin/python app.py"]
+    ports:
+      - "5050:5000"
+    volumes:
+      - ./:/opt/airflow/project
+    restart: unless-stopped
+
+volumes:
+  mlflow_data:
+  airflow_db:
+  airflow_logs:

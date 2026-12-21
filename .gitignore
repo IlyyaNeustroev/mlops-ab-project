@@ -1,0 +1,10 @@
+data/*.csv
+logs/*.csv
+logs/*.log
+models/*
+reports/*
+!**/.gitkeep
+__pycache__/
+*.pyc
+mlruns/
+.venv/
